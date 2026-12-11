@@ -48,34 +48,7 @@ pub fn serialize_oudia(data: &OuDiaFile) -> Vec<u8> {
     }
 }
 
-fn decode_oudia(value: &[u8]) -> Result<std::borrow::Cow<'_, str>, Error> {
-    let value_without_utf8_bom = value.strip_prefix(b"\xef\xbb\xbf").unwrap_or(value);
-    let first_line = value_without_utf8_bom
-        .split(|byte| *byte == b'\r' || *byte == b'\n')
-        .next()
-        .unwrap_or_default();
-
-    if first_line.starts_with(b"FileType=OuDiaSecond") {
-        return std::str::from_utf8(value_without_utf8_bom)
-            .map(std::borrow::Cow::Borrowed)
-            .map_err(|_| Error::InvalidFileFormat(crate::opt::error::Error::UndecodedText));
-    }
-
-    if first_line.starts_with(b"FileType=OuDia.") {
-        let (decoded, _, had_errors) = encoding_rs::SHIFT_JIS.decode(value);
-        return if had_errors {
-            Err(Error::InvalidFileFormat(
-                crate::opt::error::Error::UndecodedText,
-            ))
-        } else {
-            Ok(decoded)
-        };
-    }
-
-    if let Ok(decoded) = std::str::from_utf8(value_without_utf8_bom) {
-        return Ok(std::borrow::Cow::Borrowed(decoded));
-    }
-
+fn decode_shift_jis(value: &[u8]) -> Result<std::borrow::Cow<'_, str>, Error> {
     let (decoded, _, had_errors) = encoding_rs::SHIFT_JIS.decode(value);
     if had_errors {
         Err(Error::InvalidFileFormat(
@@ -84,6 +57,32 @@ fn decode_oudia(value: &[u8]) -> Result<std::borrow::Cow<'_, str>, Error> {
     } else {
         Ok(decoded)
     }
+}
+
+fn decode_oudia(value: &[u8]) -> Result<std::borrow::Cow<'_, str>, Error> {
+    let value_without_utf8_bom = value.strip_prefix(b"\xef\xbb\xbf").unwrap_or(value);
+    let first_line = value_without_utf8_bom
+        .split(|byte| *byte == b'\r' || *byte == b'\n')
+        .next()
+        .unwrap_or_default();
+
+    // OuDiaSecond 1.03以降はUTF-8、それ以前のOuDia/OuDiaSecondはShift_JIS。
+    if first_line == b"FileType=OuDiaSecond.1.03" {
+        return std::str::from_utf8(value_without_utf8_bom)
+            .map(std::borrow::Cow::Borrowed)
+            .map_err(|_| Error::InvalidFileFormat(crate::opt::error::Error::UndecodedText));
+    }
+
+    if first_line.starts_with(b"FileType=OuDiaSecond") || first_line.starts_with(b"FileType=OuDia.")
+    {
+        return decode_shift_jis(value);
+    }
+
+    if let Ok(decoded) = std::str::from_utf8(value_without_utf8_bom) {
+        return Ok(std::borrow::Cow::Borrowed(decoded));
+    }
+
+    decode_shift_jis(value)
 }
 
 /// OuDiaファイルのバイト列を解釈し、OuDiaFile構造体に変換する関数
@@ -207,5 +206,42 @@ fn find_model_error_location(
         }
         Error::NodeTypeError | Error::InvalidVersion => root_location(nodes),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode_oudia, deserialize_oudia, serialize_oudia};
+
+    #[test]
+    fn decodes_second_100_to_102_as_shift_jis() {
+        let text = "FileType=OuDiaSecond.1.02\r\nRosenmei=日本語\r\n";
+        let (bytes, _, _) = encoding_rs::SHIFT_JIS.encode(text);
+
+        assert_eq!(decode_oudia(&bytes).unwrap(), text);
+    }
+
+    #[test]
+    fn decodes_second_103_as_utf8() {
+        let text = "FileType=OuDiaSecond.1.03\r\nRosenmei=日本語\r\n";
+
+        assert_eq!(decode_oudia(text.as_bytes()).unwrap(), text);
+    }
+
+    #[test]
+    fn reads_and_writes_shift_jis_second_files() {
+        for (path, bytes) in [
+            (
+                "OuDiaSecond100.oud2",
+                include_bytes!("../test_data/OuDiaSecond100.oud2").as_slice(),
+            ),
+            (
+                "OuDiaSecond101.oud2",
+                include_bytes!("../test_data/OuDiaSecond101.oud2").as_slice(),
+            ),
+        ] {
+            let data = deserialize_oudia(bytes).unwrap_or_else(|error| panic!("{path}: {error}"));
+            assert_eq!(serialize_oudia(&data), bytes, "{path}");
+        }
     }
 }

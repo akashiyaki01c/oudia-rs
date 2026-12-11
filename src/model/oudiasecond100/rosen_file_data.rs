@@ -66,11 +66,11 @@ impl RosenFileData {
         result
     }
 
-    /// UTF-8バイト列で書き出します。
+    /// Shift_JISバイト列で書き出します。
     pub fn to_oudia_bytes(&self) -> Vec<u8> {
         let text = self.to_oudia_string();
-        let encoded = text.as_bytes();
-        encoded.to_owned()
+        let (encoded, _, _) = encoding_rs::SHIFT_JIS.encode(&text);
+        encoded.into_owned()
     }
 }
 
