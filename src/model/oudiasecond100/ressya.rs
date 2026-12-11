@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::{fmt, str::FromStr};
 
 use crate::{
@@ -15,25 +16,69 @@ const KEY_EKI_JIKOKU: &str = "EkiJikoku";
 const KEY_BIKOU: &str = "Bikou";
 
 /// 1つの列車を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Ressya {
     /// 列車の方向
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     houkou: Houkou,
     /// 列車種別のインデックス
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyasyubetsu_index: usize,
     /// 列車番号
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyabangou: String,
     /// 列車名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyamei: String,
     /// 号数
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     gousuu: String,
     /// 駅時刻のリスト
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ekijikoku: Vec<Ekijikoku>,
     /// 備考
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     bikou: String,
 }
 impl Ressya {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        if self.houkou == Houkou::Null {
+            return Node::Directory(Directory::new_with_value(KEY_RESSYA, vec![]));
+        }
+        let mut values = vec![
+            property(KEY_HOUKOU, self.houkou.to_string()),
+            property(KEY_SYUBETSU, self.ressyasyubetsu_index.to_string()),
+        ];
+        if !self.ressyabangou.is_empty() {
+            values.push(property(KEY_RESSYABANGOU, &self.ressyabangou));
+        }
+        if !self.ressyamei.is_empty() {
+            values.push(property(KEY_RESSYAMEI, &self.ressyamei));
+        }
+        if !self.gousuu.is_empty() {
+            values.push(property(KEY_GOSUU, &self.gousuu));
+        }
+        values.push(property(
+            KEY_EKI_JIKOKU,
+            self.ekijikoku
+                .iter()
+                .map(Ekijikoku::to_oudia_string)
+                .collect::<Vec<_>>()
+                .join(","),
+        ));
+        if !self.bikou.is_empty() {
+            values.push(property(KEY_BIKOU, &self.bikou));
+        }
+        Node::Directory(Directory::new_with_value(KEY_RESSYA, values))
+    }
+}
+
+impl TryFrom<&Node> for Ressya {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -90,37 +135,6 @@ impl Ressya {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self) -> Node {
-        if self.houkou == Houkou::Null {
-            return Node::Directory(Directory::new_with_value(KEY_RESSYA, vec![]));
-        }
-        let mut values = vec![
-            property(KEY_HOUKOU, self.houkou.to_string()),
-            property(KEY_SYUBETSU, self.ressyasyubetsu_index.to_string()),
-        ];
-        if !self.ressyabangou.is_empty() {
-            values.push(property(KEY_RESSYABANGOU, &self.ressyabangou));
-        }
-        if !self.ressyamei.is_empty() {
-            values.push(property(KEY_RESSYAMEI, &self.ressyamei));
-        }
-        if !self.gousuu.is_empty() {
-            values.push(property(KEY_GOSUU, &self.gousuu));
-        }
-        values.push(property(
-            KEY_EKI_JIKOKU,
-            self.ekijikoku
-                .iter()
-                .map(Ekijikoku::to_oudia_string)
-                .collect::<Vec<_>>()
-                .join(","),
-        ));
-        if !self.bikou.is_empty() {
-            values.push(property(KEY_BIKOU, &self.bikou));
-        }
-        Node::Directory(Directory::new_with_value(KEY_RESSYA, values))
     }
 }
 

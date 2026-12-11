@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 use crate::{
@@ -28,25 +29,73 @@ const KEY_DIA_RESSYAJOUHOU_HYOUJI_EKI_ORDER_NOBORI: &str = "DiaRessyajouhouHyouj
 const JIKOKUHYOUFONT_COUNT: usize = 8;
 
 /// ダイヤグラムファイルの表示設定を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct DisplayProperties {
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_font: [FontProp; JIKOKUHYOUFONT_COUNT],
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_v_font: FontProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_ekimei_font: FontProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_jikoku_font: FontProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_ressya_font: FontProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     comment_font: FontProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_moji_color: ColorProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_haikei_color: ColorProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_ressya_color: ColorProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_jiku_color: ColorProp,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ekimei_length: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_ressya_width: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_ressyajouhou_hyouji_eki_order_kudari: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia_ressyajouhou_hyouji_eki_order_nobori: usize,
 }
 impl DisplayProperties {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        let mut values = self
+            .jikokuhyou_font
+            .iter()
+            .map(|font| property(KEY_JIKOKUHYOU_FONT, font.to_oudia_string()))
+            .collect::<Vec<_>>();
+        values.extend([
+            property(
+                KEY_JIKOKUHYOU_V_FONT,
+                self.jikokuhyou_v_font.to_oudia_string(),
+            ),
+            property(KEY_DIA_EKIMEI_FONT, self.dia_ekimei_font.to_oudia_string()),
+            property(KEY_DIA_JIKOKU_FONT, self.dia_jikoku_font.to_oudia_string()),
+            property(KEY_DIA_RESSYA_FONT, self.dia_ressya_font.to_oudia_string()),
+            property(KEY_COMMENT_FONT, self.comment_font.to_oudia_string()),
+            property(KEY_DIA_MOJI_COLOR, self.dia_moji_color.to_string()),
+            property(KEY_DIA_HAIKEI_COLOR, self.dia_haikei_color.to_string()),
+            property(KEY_DIA_RESSYA_COLOR, self.dia_ressya_color.to_string()),
+            property(KEY_DIA_JIKU_COLOR, self.dia_jiku_color.to_string()),
+            property(KEY_EKIMEI_LENGTH, self.ekimei_length.to_string()),
+            property(
+                KEY_JIKOKUHYOU_RESSYA_WIDTH,
+                self.jikokuhyou_ressya_width.to_string(),
+            ),
+        ]);
+        Node::Directory(Directory::new_with_value(KEY_DISP_PROP, values))
+    }
+}
+
+impl TryFrom<&Node> for DisplayProperties {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -159,36 +208,100 @@ impl DisplayProperties {
 
         Ok(result)
     }
-
-    pub(crate) fn to_node(&self) -> Node {
-        let mut values = self
-            .jikokuhyou_font
-            .iter()
-            .map(|font| property(KEY_JIKOKUHYOU_FONT, font.to_oudia_string()))
-            .collect::<Vec<_>>();
-        values.extend([
-            property(
-                KEY_JIKOKUHYOU_V_FONT,
-                self.jikokuhyou_v_font.to_oudia_string(),
-            ),
-            property(KEY_DIA_EKIMEI_FONT, self.dia_ekimei_font.to_oudia_string()),
-            property(KEY_DIA_JIKOKU_FONT, self.dia_jikoku_font.to_oudia_string()),
-            property(KEY_DIA_RESSYA_FONT, self.dia_ressya_font.to_oudia_string()),
-            property(KEY_COMMENT_FONT, self.comment_font.to_oudia_string()),
-            property(KEY_DIA_MOJI_COLOR, self.dia_moji_color.to_string()),
-            property(KEY_DIA_HAIKEI_COLOR, self.dia_haikei_color.to_string()),
-            property(KEY_DIA_RESSYA_COLOR, self.dia_ressya_color.to_string()),
-            property(KEY_DIA_JIKU_COLOR, self.dia_jiku_color.to_string()),
-            property(KEY_EKIMEI_LENGTH, self.ekimei_length.to_string()),
-            property(
-                KEY_JIKOKUHYOU_RESSYA_WIDTH,
-                self.jikokuhyou_ressya_width.to_string(),
-            ),
-        ]);
-        Node::Directory(Directory::new_with_value(KEY_DISP_PROP, values))
-    }
 }
 
 fn property(name: &str, value: impl Into<String>) -> Node {
     Node::Property(Property::new_with_value(name, value.into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DisplayProperties;
+    use crate::{
+        model::error::Error,
+        opt::{directory::Directory, node::Node, property::Property},
+    };
+
+    fn property(name: &str, value: &str) -> Node {
+        Node::Property(Property::new_with_value(name, value.to_string()))
+    }
+
+    fn valid_values() -> Vec<Node> {
+        let mut values = (0..8)
+            .map(|_| property("JikokuhyouFont", "Facename=Meiryo"))
+            .collect::<Vec<_>>();
+        values.extend([
+            property("JikokuhyouVFont", "Facename=Meiryo"),
+            property("DiaEkimeiFont", "Facename=Meiryo"),
+            property("DiaJikokuFont", "Facename=Meiryo"),
+            property("DiaRessyaFont", "Facename=Meiryo"),
+            property("CommentFont", "Facename=Meiryo"),
+            property("DiaMojiColor", "00112233"),
+            property("DiaHaikeiColor", "00445566"),
+            property("DiaRessyaColor", "00778899"),
+            property("DiaJikuColor", "00AABBCC"),
+            property("EkimeiLength", "10"),
+            property("JikokuhyouRessyaWidth", "11"),
+            property("DiaRessyajouhouHyoujiEkiOrderKudari", "12"),
+            property("DiaRessyajouhouHyoujiEkiOrderNobori", "13"),
+        ]);
+        values
+    }
+
+    fn node(values: Vec<Node>) -> Node {
+        Node::Directory(Directory::new_with_value("DispProp", values))
+    }
+
+    #[test]
+    fn parses_and_writes_all_display_properties() {
+        let display_properties = DisplayProperties::try_from(&node(valid_values())).unwrap();
+
+        assert!(matches!(display_properties.to_node(), Node::Directory(_)));
+    }
+
+    #[test]
+    fn rejects_missing_display_property_keys() {
+        assert!(matches!(
+            DisplayProperties::try_from(&Node::Property(Property::new_with_value(
+                "DispProp",
+                String::new()
+            ))),
+            Err(Error::NodeTypeError)
+        ));
+        assert!(matches!(
+            DisplayProperties::try_from(&node(vec![])),
+            Err(Error::KeyIsNotFound(_))
+        ));
+
+        for key in ["DiaEkimeiFont", "DiaJikokuFont", "CommentFont"] {
+            let values = valid_values()
+                .into_iter()
+                .filter(|value| value.get_name() != key)
+                .collect();
+            assert!(matches!(
+                DisplayProperties::try_from(&node(values)),
+                Err(Error::KeyIsNotFound(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_display_property_numbers() {
+        for key in [
+            "EkimeiLength",
+            "JikokuhyouRessyaWidth",
+            "DiaRessyajouhouHyoujiEkiOrderKudari",
+            "DiaRessyajouhouHyoujiEkiOrderNobori",
+        ] {
+            let mut values = valid_values()
+                .into_iter()
+                .filter(|value| value.get_name() != key)
+                .collect::<Vec<_>>();
+            values.push(property(key, "invalid"));
+            assert!(matches!(
+                DisplayProperties::try_from(&node(values)),
+                Err(Error::InvalidNumber { .. })
+            ));
+        }
+    }
 }

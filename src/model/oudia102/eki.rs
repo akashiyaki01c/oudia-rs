@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 use crate::{
@@ -14,21 +15,66 @@ const KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI: &str = "DiagramRessyajouhouHyoujiK
 const KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI: &str = "DiagramRessyajouhouHyoujiNobori";
 
 /// 一つの駅を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Station {
     /// 駅名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     name: String,
     /// 駅時刻形式
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     timetable_display_format: Ekijikokukeisiki,
     /// 駅規模
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     sta_scale: StationScale,
     /// 境界線を引くか
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     kyoukaisen: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_ressyajouhou_hyouji_kudari: DiagramRessyajouhouHyouji,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_ressyajouhou_hyouji_nobori: DiagramRessyajouhouHyouji,
 }
 impl Station {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        let mut values = vec![
+            property(KEY_EKIMEI, &self.name),
+            property(
+                KEY_EKIJIKOKUKEISIKI,
+                self.timetable_display_format.to_oudia_string(),
+            ),
+            property(KEY_EKIKIBO, self.sta_scale.to_oudia_string()),
+        ];
+        if self.kyoukaisen {
+            values.push(property(KEY_KYOUKAISEN, "1"));
+        }
+        if !matches!(
+            self.diagram_ressyajouhou_hyouji_kudari,
+            DiagramRessyajouhouHyouji::Origin
+        ) {
+            values.push(property(
+                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI,
+                self.diagram_ressyajouhou_hyouji_kudari.to_oudia_string(),
+            ));
+        }
+        if !matches!(
+            self.diagram_ressyajouhou_hyouji_nobori,
+            DiagramRessyajouhouHyouji::Origin
+        ) {
+            values.push(property(
+                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI,
+                self.diagram_ressyajouhou_hyouji_nobori.to_oudia_string(),
+            ));
+        }
+        Node::Directory(Directory::new_with_value(KEY_EKI, values))
+    }
+}
+
+impl TryFrom<&Node> for Station {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -82,39 +128,6 @@ impl Station {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self) -> Node {
-        let mut values = vec![
-            property(KEY_EKIMEI, &self.name),
-            property(
-                KEY_EKIJIKOKUKEISIKI,
-                self.timetable_display_format.to_oudia_string(),
-            ),
-            property(KEY_EKIKIBO, self.sta_scale.to_oudia_string()),
-        ];
-        if self.kyoukaisen {
-            values.push(property(KEY_KYOUKAISEN, "1"));
-        }
-        if !matches!(
-            self.diagram_ressyajouhou_hyouji_kudari,
-            DiagramRessyajouhouHyouji::Origin
-        ) {
-            values.push(property(
-                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI,
-                self.diagram_ressyajouhou_hyouji_kudari.to_oudia_string(),
-            ));
-        }
-        if !matches!(
-            self.diagram_ressyajouhou_hyouji_nobori,
-            DiagramRessyajouhouHyouji::Origin
-        ) {
-            values.push(property(
-                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI,
-                self.diagram_ressyajouhou_hyouji_nobori.to_oudia_string(),
-            ));
-        }
-        Node::Directory(Directory::new_with_value(KEY_EKI, values))
     }
 }
 
@@ -245,5 +258,112 @@ impl DiagramRessyajouhouHyouji {
             Self::Anytime => "DiagramRessyajouhouHyouji_Anytime",
             Self::Not => "DiagramRessyajouhouHyouji_Not",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DiagramRessyajouhouHyouji, Ekijikokukeisiki, Station, StationScale};
+    use crate::model::error::Error;
+    use crate::opt::{directory::Directory, node::Node, property::Property};
+    use std::str::FromStr;
+
+    #[test]
+    fn parses_station_display_formats() {
+        for (value, expected) in [
+            ("Jikokukeisiki_Hatsu", Ekijikokukeisiki::DepartureOnly),
+            (
+                "Jikokukeisiki_Hatsuchaku",
+                Ekijikokukeisiki::DepartureAndArrival,
+            ),
+            (
+                "Jikokukeisiki_KudariChaku",
+                Ekijikokukeisiki::OutboundArrival,
+            ),
+            (
+                "Jikokukeisiki_NoboriChaku",
+                Ekijikokukeisiki::InboundArrival,
+            ),
+        ] {
+            assert_eq!(Ekijikokukeisiki::from_str(value).unwrap(), expected);
+        }
+        assert!(matches!(
+            Ekijikokukeisiki::from_str("unknown"),
+            Err(Error::InvalidEnum { .. })
+        ));
+        assert!(matches!(
+            Ekijikokukeisiki::from_str(""),
+            Err(Error::InvalidEnum { .. })
+        ));
+    }
+
+    #[test]
+    fn parses_station_scales() {
+        assert_eq!(
+            StationScale::from_str("Ekikibo_Ippan").unwrap(),
+            StationScale::Normal
+        );
+        assert_eq!(
+            StationScale::from_str("Ekikibo_Syuyou").unwrap(),
+            StationScale::Terminal
+        );
+        assert!(matches!(
+            StationScale::from_str("unknown"),
+            Err(Error::InvalidEnum { .. })
+        ));
+        assert!(matches!(
+            StationScale::from_str(""),
+            Err(Error::InvalidEnum { .. })
+        ));
+    }
+
+    #[test]
+    fn parses_diagram_train_information_display() {
+        assert_eq!(
+            DiagramRessyajouhouHyouji::from_str("").unwrap(),
+            DiagramRessyajouhouHyouji::Origin
+        );
+        assert_eq!(
+            DiagramRessyajouhouHyouji::from_str("DiagramRessyajouhouHyouji_Anytime").unwrap(),
+            DiagramRessyajouhouHyouji::Anytime
+        );
+        assert_eq!(
+            DiagramRessyajouhouHyouji::from_str("DiagramRessyajouhouHyouji_Not").unwrap(),
+            DiagramRessyajouhouHyouji::Not
+        );
+        assert!(matches!(
+            DiagramRessyajouhouHyouji::from_str("unknown"),
+            Err(Error::InvalidEnum { .. })
+        ));
+    }
+
+    #[test]
+    fn parses_and_writes_station_options() {
+        let node = Node::Directory(Directory::new_with_value(
+            "Eki",
+            vec![
+                Node::Property(Property::new_with_value("Ekimei", "Tokyo".to_string())),
+                Node::Property(Property::new_with_value(
+                    "Ekijikokukeisiki",
+                    "Jikokukeisiki_Hatsuchaku".to_string(),
+                )),
+                Node::Property(Property::new_with_value(
+                    "Ekikibo",
+                    "Ekikibo_Syuyou".to_string(),
+                )),
+                Node::Property(Property::new_with_value("Kyoukaisen", "1".to_string())),
+                Node::Property(Property::new_with_value(
+                    "DiagramRessyajouhouHyoujiKudari",
+                    "DiagramRessyajouhouHyouji_Anytime".to_string(),
+                )),
+                Node::Property(Property::new_with_value(
+                    "DiagramRessyajouhouHyoujiNobori",
+                    "DiagramRessyajouhouHyouji_Not".to_string(),
+                )),
+            ],
+        ));
+        let station = Station::try_from(&node).unwrap();
+
+        assert_eq!(station.to_node(), node);
     }
 }

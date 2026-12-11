@@ -1,6 +1,6 @@
 [package]
 name = "oudia-rs"
-version = "0.1.4"
+version = "0.2.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "oudia-rs is a library for loading OuDia files (`.oud`)."
@@ -9,5 +9,6 @@ keywords = ["oudia"]
 
 [dependencies]
 encoding_rs = "0.8.41"
+getset = "0.1.7"
 itertools = "0.15.0"
 thiserror = "2.0.20"

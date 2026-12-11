@@ -5,6 +5,7 @@ use crate::{
     },
     opt::{directory::Directory, node::Node, property::Property, serialize::serialize_node},
 };
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 
 const FILE_TYPE_VERSION_101: &str = "OuDiaSecond.1.01";
 const FILE_TYPE_VERSION_102: &str = "OuDiaSecond.1.02";
@@ -14,56 +15,21 @@ const KEY_DISP_PROP: &str = "DispProp";
 const KEY_FILE_TYPE_APP_COMMENT: &str = "FileTypeAppComment";
 
 /// 1つのOuDiaファイルを表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct RosenFileData {
     /// 路線
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     rosen: Rosen,
     /// ダイヤグラムファイルの表示設定
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     disp_prop: DisplayProperties,
     /// 作成されたアプリ名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     file_type_app_comment: String,
 }
 impl RosenFileData {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
-        let mut result = Self::default();
-
-        if let Node::Property(_) = node {
-            return Err(Error::NodeTypeError);
-        } else if let Node::Directory(dir) = node {
-            // FileType
-            let Some(Node::Property(version)) = dir.find(KEY_FILE_TYPE) else {
-                return Err(Error::InvalidVersion);
-            };
-            if version.value != FILE_TYPE_VERSION_101 && version.value != FILE_TYPE_VERSION_102 {
-                return Err(Error::InvalidVersion);
-            }
-
-            // Rosen
-            if let Some(rosen) = dir.find(KEY_ROSEN) {
-                result.rosen = Rosen::from_node(rosen)?;
-            } else {
-                return Err(Error::KeyIsNotFound(KEY_ROSEN.to_string()));
-            }
-
-            // DispProp
-            if let Some(disp_prop) = dir.find(KEY_DISP_PROP) {
-                result.disp_prop = DisplayProperties::from_node(disp_prop)?;
-            } else {
-                return Err(Error::KeyIsNotFound(KEY_DISP_PROP.to_string()));
-            }
-
-            // FileTypeAppComment
-            if let Some(Node::Property(file_type_app_comment)) = dir.find(KEY_FILE_TYPE_APP_COMMENT)
-            {
-                result.file_type_app_comment = file_type_app_comment.value.clone();
-            }
-        } else {
-            unreachable!()
-        }
-
-        Ok(result)
-    }
-
     /// OuDiaのプロパティツリーへ変換します。
     pub fn to_node(&self) -> Node {
         Node::Directory(Directory::new_with_value(
@@ -101,11 +67,55 @@ impl RosenFileData {
         result
     }
 
-    /// UTF-8バイト列で書き出します。
+    /// Shift_JISバイト列で書き出します。
     pub fn to_oudia_bytes(&self) -> Vec<u8> {
         let text = self.to_oudia_string();
-        let encoded = text.as_bytes();
-        encoded.to_owned()
+        let (encoded, _, _) = encoding_rs::SHIFT_JIS.encode(&text);
+        encoded.into_owned()
+    }
+}
+
+impl TryFrom<&Node> for RosenFileData {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
+        let mut result = Self::default();
+
+        if let Node::Property(_) = node {
+            return Err(Error::NodeTypeError);
+        } else if let Node::Directory(dir) = node {
+            // FileType
+            let Some(Node::Property(version)) = dir.find(KEY_FILE_TYPE) else {
+                return Err(Error::InvalidVersion);
+            };
+            if version.value != FILE_TYPE_VERSION_101 && version.value != FILE_TYPE_VERSION_102 {
+                return Err(Error::InvalidVersion);
+            }
+
+            // Rosen
+            if let Some(rosen) = dir.find(KEY_ROSEN) {
+                result.rosen = Rosen::try_from(rosen)?;
+            } else {
+                return Err(Error::KeyIsNotFound(KEY_ROSEN.to_string()));
+            }
+
+            // DispProp
+            if let Some(disp_prop) = dir.find(KEY_DISP_PROP) {
+                result.disp_prop = DisplayProperties::try_from(disp_prop)?;
+            } else {
+                return Err(Error::KeyIsNotFound(KEY_DISP_PROP.to_string()));
+            }
+
+            // FileTypeAppComment
+            if let Some(Node::Property(file_type_app_comment)) = dir.find(KEY_FILE_TYPE_APP_COMMENT)
+            {
+                result.file_type_app_comment = file_type_app_comment.value.clone();
+            }
+        } else {
+            unreachable!()
+        }
+
+        Ok(result)
     }
 }
 
@@ -157,7 +167,7 @@ mod tests {
         let data = include_bytes!("../../../test_data/OuDiaSecond101.oud2");
         let (text, _, _) = encoding_rs::SHIFT_JIS.decode(data);
         let nodes = deserialize_node(&text).unwrap();
-        let file = RosenFileData::from_node(&Node::Directory(Directory::new_with_value(
+        let file = RosenFileData::try_from(&Node::Directory(Directory::new_with_value(
             "ROOT",
             nodes.clone(),
         )))
@@ -187,7 +197,7 @@ mod tests {
             );
         }
         let written_nodes = deserialize_node(&written).unwrap();
-        RosenFileData::from_node(&Node::Directory(Directory::new_with_value(
+        RosenFileData::try_from(&Node::Directory(Directory::new_with_value(
             "ROOT",
             written_nodes.clone(),
         )))

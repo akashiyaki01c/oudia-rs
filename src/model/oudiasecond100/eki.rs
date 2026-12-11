@@ -4,6 +4,7 @@ use crate::{
     model::error::Error,
     opt::{directory::Directory, node::Node, property::Property},
 };
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 
 const KEY_EKI: &str = "Eki";
 const KEY_EKIMEI: &str = "Ekimei";
@@ -14,21 +15,66 @@ const KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI: &str = "DiagramRessyajouhouHyoujiK
 const KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI: &str = "DiagramRessyajouhouHyoujiNobori";
 
 /// 一つの駅を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Station {
     /// 駅名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     name: String,
     /// 駅時刻形式
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     timetable_display_format: Ekijikokukeisiki,
     /// 駅規模
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     sta_scale: StationScale,
     /// 境界線を引くか
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     kyoukaisen: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_ressyajouhou_hyouji_kudari: DiagramRessyajouhouHyouji,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_ressyajouhou_hyouji_nobori: DiagramRessyajouhouHyouji,
 }
 impl Station {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        let mut values = vec![
+            property(KEY_EKIMEI, &self.name),
+            property(
+                KEY_EKIJIKOKUKEISIKI,
+                self.timetable_display_format.to_oudia_string(),
+            ),
+            property(KEY_EKIKIBO, self.sta_scale.to_oudia_string()),
+        ];
+        if self.kyoukaisen {
+            values.push(property(KEY_KYOUKAISEN, "1"));
+        }
+        if !matches!(
+            self.diagram_ressyajouhou_hyouji_kudari,
+            DiagramRessyajouhouHyouji::Origin
+        ) {
+            values.push(property(
+                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI,
+                self.diagram_ressyajouhou_hyouji_kudari.to_oudia_string(),
+            ));
+        }
+        if !matches!(
+            self.diagram_ressyajouhou_hyouji_nobori,
+            DiagramRessyajouhouHyouji::Origin
+        ) {
+            values.push(property(
+                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI,
+                self.diagram_ressyajouhou_hyouji_nobori.to_oudia_string(),
+            ));
+        }
+        Node::Directory(Directory::new_with_value(KEY_EKI, values))
+    }
+}
+
+impl TryFrom<&Node> for Station {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -82,39 +128,6 @@ impl Station {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self) -> Node {
-        let mut values = vec![
-            property(KEY_EKIMEI, &self.name),
-            property(
-                KEY_EKIJIKOKUKEISIKI,
-                self.timetable_display_format.to_oudia_string(),
-            ),
-            property(KEY_EKIKIBO, self.sta_scale.to_oudia_string()),
-        ];
-        if self.kyoukaisen {
-            values.push(property(KEY_KYOUKAISEN, "1"));
-        }
-        if !matches!(
-            self.diagram_ressyajouhou_hyouji_kudari,
-            DiagramRessyajouhouHyouji::Origin
-        ) {
-            values.push(property(
-                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI,
-                self.diagram_ressyajouhou_hyouji_kudari.to_oudia_string(),
-            ));
-        }
-        if !matches!(
-            self.diagram_ressyajouhou_hyouji_nobori,
-            DiagramRessyajouhouHyouji::Origin
-        ) {
-            values.push(property(
-                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI,
-                self.diagram_ressyajouhou_hyouji_nobori.to_oudia_string(),
-            ));
-        }
-        Node::Directory(Directory::new_with_value(KEY_EKI, values))
     }
 }
 
