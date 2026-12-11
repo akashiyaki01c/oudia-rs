@@ -101,19 +101,19 @@ pub fn deserialize_oudia(value: &[u8]) -> Result<OuDiaFile, Error> {
     let file = Node::Directory(file);
     match file_version {
         "OuDia.1.02" => Ok(OuDiaFile::OuDia102(
-            crate::model::oudia102::RosenFileData::from_node(&file)?,
+            crate::model::oudia102::RosenFileData::try_from(&file)?,
         )),
         "OuDiaSecond.1.00" => Ok(OuDiaFile::OuDiaSecond100(
-            crate::model::oudiasecond100::RosenFileData::from_node(&file)?,
+            crate::model::oudiasecond100::RosenFileData::try_from(&file)?,
         )),
         "OuDiaSecond.1.01" => Ok(OuDiaFile::OuDiaSecond101(
-            crate::model::oudiasecond101::RosenFileData::from_node(&file)?,
+            crate::model::oudiasecond101::RosenFileData::try_from(&file)?,
         )),
         "OuDiaSecond.1.02" => Ok(OuDiaFile::OuDiaSecond102(
-            crate::model::oudiasecond102::RosenFileData::from_node(&file)?,
+            crate::model::oudiasecond102::RosenFileData::try_from(&file)?,
         )),
         "OuDiaSecond.1.03" => Ok(OuDiaFile::OuDiaSecond103(
-            crate::model::oudiasecond103::RosenFileData::from_node(&file)?,
+            crate::model::oudiasecond103::RosenFileData::try_from(&file)?,
         )),
         _ => Err(Error::InvalidVersion),
     }
@@ -159,7 +159,7 @@ pub fn deserialize_oudia_with_diagnostics(value: &[u8]) -> Result<OuDiaFile, Des
     let file = Node::Directory(file);
     let result = match file_version.as_str() {
         "OuDia.1.02" => {
-            crate::model::oudia102::RosenFileData::from_node(&file).map(OuDiaFile::OuDia102)
+            crate::model::oudia102::RosenFileData::try_from(&file).map(OuDiaFile::OuDia102)
         }
         _ => Err(Error::InvalidVersion),
     };

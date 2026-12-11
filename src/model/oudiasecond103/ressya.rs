@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::{fmt, str::FromStr};
 
 use crate::{
@@ -20,29 +21,88 @@ const KEY_BIKOU: &str = "Bikou";
 const KEY_OPERATION_NUMBER: &str = "OperationNumber";
 
 /// 1つの列車を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Ressya {
     /// 列車の方向
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     houkou: Houkou,
     /// 列車種別のインデックス
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyasyubetsu_index: usize,
     /// 列車番号
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyabangou: String,
     /// 列車名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyamei: String,
     /// 号数
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     gousuu: String,
     /// 駅時刻のリスト
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ekijikoku: Vec<Ekijikoku>,
     /// 発着番線の一覧
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressya_track: Vec<RessyaTrack>,
     /// 備考
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     bikou: String,
     /// 運用番号
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     operation_number: String,
 }
 impl Ressya {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self, enable_operation: bool) -> Node {
+        if self.houkou == Houkou::Null {
+            return Node::Directory(Directory::new_with_value(KEY_RESSYA, vec![]));
+        }
+        let mut values = vec![
+            property(KEY_HOUKOU, self.houkou.to_string()),
+            property(KEY_SYUBETSU, self.ressyasyubetsu_index.to_string()),
+        ];
+        if !self.ressyabangou.is_empty() {
+            values.push(property(KEY_RESSYABANGOU, &self.ressyabangou));
+        }
+        if !self.ressyamei.is_empty() {
+            values.push(property(KEY_RESSYAMEI, &self.ressyamei));
+        }
+        if !self.gousuu.is_empty() {
+            values.push(property(KEY_GOSUU, &self.gousuu));
+        }
+        values.push(property(
+            KEY_EKI_JIKOKU,
+            self.ekijikoku
+                .iter()
+                .map(Ekijikoku::to_oudia_string)
+                .collect::<Vec<_>>()
+                .join(","),
+        ));
+        if !self.ressya_track.is_empty() {
+            values.push(property(
+                KEY_RESSYA_TRACK,
+                self.ressya_track
+                    .iter()
+                    .map(RessyaTrack::to_oudia_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ));
+        }
+        if !self.bikou.is_empty() {
+            values.push(property(KEY_BIKOU, &self.bikou));
+        }
+        if enable_operation && !self.operation_number.is_empty() {
+            values.push(property(KEY_OPERATION_NUMBER, &self.operation_number));
+        }
+        Node::Directory(Directory::new_with_value(KEY_RESSYA, values))
+    }
+}
+
+impl TryFrom<&Node> for Ressya {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -114,50 +174,6 @@ impl Ressya {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self, enable_operation: bool) -> Node {
-        if self.houkou == Houkou::Null {
-            return Node::Directory(Directory::new_with_value(KEY_RESSYA, vec![]));
-        }
-        let mut values = vec![
-            property(KEY_HOUKOU, self.houkou.to_string()),
-            property(KEY_SYUBETSU, self.ressyasyubetsu_index.to_string()),
-        ];
-        if !self.ressyabangou.is_empty() {
-            values.push(property(KEY_RESSYABANGOU, &self.ressyabangou));
-        }
-        if !self.ressyamei.is_empty() {
-            values.push(property(KEY_RESSYAMEI, &self.ressyamei));
-        }
-        if !self.gousuu.is_empty() {
-            values.push(property(KEY_GOSUU, &self.gousuu));
-        }
-        values.push(property(
-            KEY_EKI_JIKOKU,
-            self.ekijikoku
-                .iter()
-                .map(Ekijikoku::to_oudia_string)
-                .collect::<Vec<_>>()
-                .join(","),
-        ));
-        if !self.ressya_track.is_empty() {
-            values.push(property(
-                KEY_RESSYA_TRACK,
-                self.ressya_track
-                    .iter()
-                    .map(RessyaTrack::to_oudia_string)
-                    .collect::<Vec<_>>()
-                    .join(","),
-            ));
-        }
-        if !self.bikou.is_empty() {
-            values.push(property(KEY_BIKOU, &self.bikou));
-        }
-        if enable_operation && !self.operation_number.is_empty() {
-            values.push(property(KEY_OPERATION_NUMBER, &self.operation_number));
-        }
-        Node::Directory(Directory::new_with_value(KEY_RESSYA, values))
     }
 }
 
@@ -233,7 +249,7 @@ mod tests {
 
     #[test]
     fn operation_number_is_written_only_when_operation_is_enabled() {
-        let parsed = Ressya::from_node(&ressya_node("123")).unwrap();
+        let parsed = Ressya::try_from(&ressya_node("123")).unwrap();
 
         assert_eq!(
             property_value(&parsed.to_node(true), "OperationNumber").as_deref(),
@@ -247,7 +263,7 @@ mod tests {
 
     #[test]
     fn empty_operation_number_is_not_written() {
-        let parsed = Ressya::from_node(&ressya_node("")).unwrap();
+        let parsed = Ressya::try_from(&ressya_node("")).unwrap();
 
         assert_eq!(
             property_value(&parsed.to_node(true), "OperationNumber"),

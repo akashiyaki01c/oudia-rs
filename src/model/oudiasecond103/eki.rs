@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 use crate::{
@@ -22,29 +23,111 @@ const KEY_DIAGRAM_TRACK_DISPLAY: &str = "DiagramTrackDisplay";
 const KEY_EKI_TRACK2_CONT: &str = "EkiTrack2Cont";
 
 /// 一つの駅を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Station {
     /// 駅名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     name: String,
     /// 駅時刻形式
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     timetable_display_format: Ekijikokukeisiki,
     /// 駅規模
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     sta_scale: StationScale,
     /// 境界線を引くか
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     kyoukaisen: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_ressyajouhou_hyouji_kudari: DiagramRessyajouhouHyouji,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_ressyajouhou_hyouji_nobori: DiagramRessyajouhouHyouji,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     down_main: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     up_main: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     brunch_core_eki_index: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     loop_irigin_eki_index: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_track_display_kudari: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_track_display_nobori: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_track_display: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     eki_track2_cont: Vec<EkiTrack>,
 }
 impl Station {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        let mut values = vec![
+            property(KEY_EKIMEI, &self.name),
+            property(
+                KEY_EKIJIKOKUKEISIKI,
+                self.timetable_display_format.to_oudia_string(),
+            ),
+            property(KEY_EKIKIBO, self.sta_scale.to_oudia_string()),
+        ];
+        if self.kyoukaisen {
+            values.push(property(KEY_KYOUKAISEN, "1"));
+        }
+        if !matches!(
+            self.diagram_ressyajouhou_hyouji_kudari,
+            DiagramRessyajouhouHyouji::Origin
+        ) {
+            values.push(property(
+                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI,
+                self.diagram_ressyajouhou_hyouji_kudari.to_oudia_string(),
+            ));
+        }
+        if !matches!(
+            self.diagram_ressyajouhou_hyouji_nobori,
+            DiagramRessyajouhouHyouji::Origin
+        ) {
+            values.push(property(
+                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI,
+                self.diagram_ressyajouhou_hyouji_nobori.to_oudia_string(),
+            ));
+        }
+        values.push(property(KEY_DOWN_MAIN, self.down_main.to_string()));
+        values.push(property(KEY_UP_MAIN, self.up_main.to_string()));
+        if self.brunch_core_eki_index != 0 {
+            values.push(property(
+                KEY_BRUNCH_CORE_EKI_INDEX,
+                self.brunch_core_eki_index.to_string(),
+            ));
+        }
+        if self.loop_irigin_eki_index != 0 {
+            values.push(property(
+                KEY_LOOP_ORIGIN_EKI_INDEX,
+                self.loop_irigin_eki_index.to_string(),
+            ));
+        }
+        if self.jikokuhyou_track_display_kudari {
+            values.push(property(KEY_JIKOKUHYOU_TRACK_DISPLAY_KUDARI, "1"));
+        }
+        if self.jikokuhyou_track_display_nobori {
+            values.push(property(KEY_JIKOKUHYOU_TRACK_DISPLAY_NOBORI, "1"));
+        }
+        if self.diagram_track_display {
+            values.push(property(KEY_DIAGRAM_TRACK_DISPLAY, "1"));
+        }
+        if !self.eki_track2_cont.is_empty() {
+            values.push(Node::Directory(Directory::new_with_value(
+                KEY_EKI_TRACK2_CONT,
+                self.eki_track2_cont.iter().map(EkiTrack::to_node).collect(),
+            )));
+        }
+        Node::Directory(Directory::new_with_value(KEY_EKI, values))
+    }
+}
+
+impl TryFrom<&Node> for Station {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -163,7 +246,7 @@ impl Station {
             {
                 let mut arr = vec![];
                 for track in cont.values.iter() {
-                    arr.push(EkiTrack::from_node(track)?);
+                    arr.push(EkiTrack::try_from(track)?);
                 }
                 result.eki_track2_cont = arr;
             }
@@ -172,68 +255,6 @@ impl Station {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self) -> Node {
-        let mut values = vec![
-            property(KEY_EKIMEI, &self.name),
-            property(
-                KEY_EKIJIKOKUKEISIKI,
-                self.timetable_display_format.to_oudia_string(),
-            ),
-            property(KEY_EKIKIBO, self.sta_scale.to_oudia_string()),
-        ];
-        if self.kyoukaisen {
-            values.push(property(KEY_KYOUKAISEN, "1"));
-        }
-        if !matches!(
-            self.diagram_ressyajouhou_hyouji_kudari,
-            DiagramRessyajouhouHyouji::Origin
-        ) {
-            values.push(property(
-                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_KUDARI,
-                self.diagram_ressyajouhou_hyouji_kudari.to_oudia_string(),
-            ));
-        }
-        if !matches!(
-            self.diagram_ressyajouhou_hyouji_nobori,
-            DiagramRessyajouhouHyouji::Origin
-        ) {
-            values.push(property(
-                KEY_DIAGRAM_RESSYAJOUHOU_HYOUJI_NOBORI,
-                self.diagram_ressyajouhou_hyouji_nobori.to_oudia_string(),
-            ));
-        }
-        values.push(property(KEY_DOWN_MAIN, self.down_main.to_string()));
-        values.push(property(KEY_UP_MAIN, self.up_main.to_string()));
-        if self.brunch_core_eki_index != 0 {
-            values.push(property(
-                KEY_BRUNCH_CORE_EKI_INDEX,
-                self.brunch_core_eki_index.to_string(),
-            ));
-        }
-        if self.loop_irigin_eki_index != 0 {
-            values.push(property(
-                KEY_LOOP_ORIGIN_EKI_INDEX,
-                self.loop_irigin_eki_index.to_string(),
-            ));
-        }
-        if self.jikokuhyou_track_display_kudari {
-            values.push(property(KEY_JIKOKUHYOU_TRACK_DISPLAY_KUDARI, "1"));
-        }
-        if self.jikokuhyou_track_display_nobori {
-            values.push(property(KEY_JIKOKUHYOU_TRACK_DISPLAY_NOBORI, "1"));
-        }
-        if self.diagram_track_display {
-            values.push(property(KEY_DIAGRAM_TRACK_DISPLAY, "1"));
-        }
-        if !self.eki_track2_cont.is_empty() {
-            values.push(Node::Directory(Directory::new_with_value(
-                KEY_EKI_TRACK2_CONT,
-                self.eki_track2_cont.iter().map(EkiTrack::to_node).collect(),
-            )));
-        }
-        Node::Directory(Directory::new_with_value(KEY_EKI, values))
     }
 }
 

@@ -2,6 +2,7 @@ use crate::{
     model::{error::Error, oudiasecond103::Ressya},
     opt::{directory::Directory, node::Node, property::Property},
 };
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 
 const KEY_DIA: &str = "Dia";
 const KEY_DIA_NAME: &str = "DiaName";
@@ -12,20 +13,52 @@ const KEY_KUDARI: &str = "Kudari";
 const KEY_NOBORI: &str = "Nobori";
 
 /// 1つの時刻表を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Dia {
     /// 時刻表名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     name: String,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     main_back_color_index: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     sub_back_color_index: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     back_pattern_index: usize,
     /// 下り列車のリスト
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     outbound_trains: Vec<Ressya>,
     /// 上り列車のリスト
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     inbound_trains: Vec<Ressya>,
 }
 impl Dia {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self, enable_operation: bool) -> Node {
+        Node::Directory(Directory::new_with_value(
+            KEY_DIA,
+            vec![
+                property(KEY_DIA_NAME, &self.name),
+                property(
+                    KEY_MAIN_BACK_COLOR_INDEX,
+                    self.main_back_color_index.to_string(),
+                ),
+                property(
+                    KEY_SUB_BACK_COLOR_INDEX,
+                    self.sub_back_color_index.to_string(),
+                ),
+                property(KEY_BACK_PATTERN_INDEX, self.back_pattern_index.to_string()),
+                direction(KEY_KUDARI, &self.outbound_trains, enable_operation),
+                direction(KEY_NOBORI, &self.inbound_trains, enable_operation),
+            ],
+        ))
+    }
+}
+
+impl TryFrom<&Node> for Dia {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -77,7 +110,7 @@ impl Dia {
                     return Err(Error::ExpectedArray(KEY_KUDARI.to_string()));
                 }
                 let kudari: Result<Vec<Ressya>, Error> =
-                    kudari.values.iter().map(Ressya::from_node).collect();
+                    kudari.values.iter().map(Ressya::try_from).collect();
                 result.outbound_trains = kudari?;
             } else {
                 return Err(Error::KeyIsNotFound(KEY_KUDARI.to_string()));
@@ -89,7 +122,7 @@ impl Dia {
                     return Err(Error::ExpectedArray(KEY_NOBORI.to_string()));
                 }
                 let nobori: Result<Vec<Ressya>, Error> =
-                    nobori.values.iter().map(Ressya::from_node).collect();
+                    nobori.values.iter().map(Ressya::try_from).collect();
                 result.inbound_trains = nobori?;
             } else {
                 return Err(Error::KeyIsNotFound(KEY_NOBORI.to_string()));
@@ -99,26 +132,6 @@ impl Dia {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self, enable_operation: bool) -> Node {
-        Node::Directory(Directory::new_with_value(
-            KEY_DIA,
-            vec![
-                property(KEY_DIA_NAME, &self.name),
-                property(
-                    KEY_MAIN_BACK_COLOR_INDEX,
-                    self.main_back_color_index.to_string(),
-                ),
-                property(
-                    KEY_SUB_BACK_COLOR_INDEX,
-                    self.sub_back_color_index.to_string(),
-                ),
-                property(KEY_BACK_PATTERN_INDEX, self.back_pattern_index.to_string()),
-                direction(KEY_KUDARI, &self.outbound_trains, enable_operation),
-                direction(KEY_NOBORI, &self.inbound_trains, enable_operation),
-            ],
-        ))
     }
 }
 

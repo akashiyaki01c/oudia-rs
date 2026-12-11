@@ -5,6 +5,7 @@ use crate::{
     },
     opt::{directory::Directory, node::Node, property::Property, serialize::serialize_node},
 };
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 
 const FILE_TYPE_VERSION: &str = "OuDia.1.02";
 const KEY_FILE_TYPE: &str = "FileType";
@@ -13,56 +14,21 @@ const KEY_DISP_PROP: &str = "DispProp";
 const KEY_FILE_TYPE_APP_COMMENT: &str = "FileTypeAppComment";
 
 /// 1つのOuDiaファイルを表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct RosenFileData {
     /// 路線
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     rosen: Rosen,
     /// ダイヤグラムファイルの表示設定
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     disp_prop: DisplayProperties,
     /// 作成されたアプリ名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     file_type_app_comment: String,
 }
 impl RosenFileData {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
-        let mut result = Self::default();
-
-        if let Node::Property(_) = node {
-            return Err(Error::NodeTypeError);
-        } else if let Node::Directory(dir) = node {
-            // FileType
-            let Some(Node::Property(version)) = dir.find(KEY_FILE_TYPE) else {
-                return Err(Error::InvalidVersion);
-            };
-            if version.value != FILE_TYPE_VERSION {
-                return Err(Error::InvalidVersion);
-            }
-
-            // Rosen
-            if let Some(rosen) = dir.find(KEY_ROSEN) {
-                result.rosen = Rosen::from_node(rosen)?;
-            } else {
-                return Err(Error::KeyIsNotFound(KEY_ROSEN.to_string()));
-            }
-
-            // DispProp
-            if let Some(disp_prop) = dir.find(KEY_DISP_PROP) {
-                result.disp_prop = DisplayProperties::from_node(disp_prop)?;
-            } else {
-                return Err(Error::KeyIsNotFound(KEY_DISP_PROP.to_string()));
-            }
-
-            // FileTypeAppComment
-            if let Some(Node::Property(file_type_app_comment)) = dir.find(KEY_FILE_TYPE_APP_COMMENT)
-            {
-                result.file_type_app_comment = file_type_app_comment.value.clone();
-            }
-        } else {
-            unreachable!()
-        }
-
-        Ok(result)
-    }
-
     /// OuDiaのプロパティツリーへ変換します。
     pub fn to_node(&self) -> Node {
         Node::Directory(Directory::new_with_value(
@@ -108,6 +74,50 @@ impl RosenFileData {
     }
 }
 
+impl TryFrom<&Node> for RosenFileData {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
+        let mut result = Self::default();
+
+        if let Node::Property(_) = node {
+            return Err(Error::NodeTypeError);
+        } else if let Node::Directory(dir) = node {
+            // FileType
+            let Some(Node::Property(version)) = dir.find(KEY_FILE_TYPE) else {
+                return Err(Error::InvalidVersion);
+            };
+            if version.value != FILE_TYPE_VERSION {
+                return Err(Error::InvalidVersion);
+            }
+
+            // Rosen
+            if let Some(rosen) = dir.find(KEY_ROSEN) {
+                result.rosen = Rosen::try_from(rosen)?;
+            } else {
+                return Err(Error::KeyIsNotFound(KEY_ROSEN.to_string()));
+            }
+
+            // DispProp
+            if let Some(disp_prop) = dir.find(KEY_DISP_PROP) {
+                result.disp_prop = DisplayProperties::try_from(disp_prop)?;
+            } else {
+                return Err(Error::KeyIsNotFound(KEY_DISP_PROP.to_string()));
+            }
+
+            // FileTypeAppComment
+            if let Some(Node::Property(file_type_app_comment)) = dir.find(KEY_FILE_TYPE_APP_COMMENT)
+            {
+                result.file_type_app_comment = file_type_app_comment.value.clone();
+            }
+        } else {
+            unreachable!()
+        }
+
+        Ok(result)
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum FileType {
     /// `OuDia.2`
@@ -140,14 +150,14 @@ mod tests {
         let (text, _, _) = encoding_rs::SHIFT_JIS.decode(data);
         let nodes = deserialize_node(&text).unwrap();
         let file =
-            RosenFileData::from_node(&Node::Directory(Directory::new_with_value("ROOT", nodes)))
+            RosenFileData::try_from(&Node::Directory(Directory::new_with_value("ROOT", nodes)))
                 .unwrap();
 
         let written = file.to_oudia_string();
         assert_eq!(text, written);
         assert_eq!(file.to_oudia_bytes(), data);
         let written_nodes = deserialize_node(&written).unwrap();
-        RosenFileData::from_node(&Node::Directory(Directory::new_with_value(
+        RosenFileData::try_from(&Node::Directory(Directory::new_with_value(
             "ROOT",
             written_nodes,
         )))
@@ -165,26 +175,26 @@ mod tests {
     #[test]
     fn rejects_invalid_file_headers_and_missing_sections() {
         assert!(matches!(
-            RosenFileData::from_node(&Node::Property(Property::new_with_value(
+            RosenFileData::try_from(&Node::Property(Property::new_with_value(
                 "ROOT",
                 String::new()
             ))),
             Err(Error::NodeTypeError)
         ));
         assert!(matches!(
-            RosenFileData::from_node(&directory(vec![])),
+            RosenFileData::try_from(&directory(vec![])),
             Err(Error::InvalidVersion)
         ));
         assert!(matches!(
-            RosenFileData::from_node(&directory(vec![property("FileType", "wrong")])),
+            RosenFileData::try_from(&directory(vec![property("FileType", "wrong")])),
             Err(Error::InvalidVersion)
         ));
         assert!(matches!(
-            RosenFileData::from_node(&directory(vec![property("FileType", "OuDia.1.02")])),
+            RosenFileData::try_from(&directory(vec![property("FileType", "OuDia.1.02")])),
             Err(Error::KeyIsNotFound(_))
         ));
         assert!(matches!(
-            RosenFileData::from_node(&directory(vec![
+            RosenFileData::try_from(&directory(vec![
                 property("FileType", "OuDia.1.02"),
                 Node::Directory(Directory::new_with_value("Rosen", vec![])),
             ])),

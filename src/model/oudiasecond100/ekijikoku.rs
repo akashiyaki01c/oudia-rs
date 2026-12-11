@@ -1,14 +1,20 @@
 use crate::model::{error::Error, oudiasecond100::jikoku::Jikoku};
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 /// 一つの駅時刻を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Ekijikoku {
     /// 駅扱いの種別
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ekiatsukai: usize,
     /// 到着時刻
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     chaku: Jikoku,
     /// 発車時刻
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     hatsu: Jikoku,
 }
 

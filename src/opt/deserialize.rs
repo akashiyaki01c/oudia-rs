@@ -102,7 +102,7 @@ fn test() {
     let (data, _, _) = encoding_rs::SHIFT_JIS.decode(data);
     let result = deserialize_node(&data).unwrap();
     let _file =
-        RosenFileData::from_node(&Node::Directory(Directory::new_with_value("ROOT", result)));
+        RosenFileData::try_from(&Node::Directory(Directory::new_with_value("ROOT", result)));
 }
 
 #[test]

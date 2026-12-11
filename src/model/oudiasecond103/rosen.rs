@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 use crate::{
@@ -9,27 +10,62 @@ use crate::{
 };
 
 /// 路線を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Rosen {
     /// 路線名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     rosenmei: String,
     /// 駅の一覧
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     eki: Vec<Station>,
     /// 列車種別の一覧
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ressyasyubetsu: Vec<Ressyasyubetsu>,
     /// 時刻表の一覧
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     dia: Vec<Dia>,
     /// ダイヤグラムの起点時刻
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     kiten_jikoku: Jikoku,
     /// ダイヤグラムにおける駅間座標の既定値
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_dgr_y_zahyou_kyori_default: usize,
     /// 運用機能が有効か
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     enable_operation: bool,
     ///　コメント
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     comment: String,
 }
 impl Rosen {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        let mut values = vec![property("Rosenmei", &self.rosenmei)];
+        values.extend(self.eki.iter().map(Station::to_node));
+        values.extend(self.ressyasyubetsu.iter().map(Ressyasyubetsu::to_node));
+        values.extend(
+            self.dia
+                .iter()
+                .map(|dia| dia.to_node(self.enable_operation)),
+        );
+        values.push(property("KitenJikoku", self.kiten_jikoku.to_oudia_string()));
+        values.push(property(
+            "DiagramDgrYZahyouKyoriDefault",
+            self.diagram_dgr_y_zahyou_kyori_default.to_string(),
+        ));
+        if self.enable_operation {
+            values.push(property("EnableOperation", "1"));
+        }
+        values.push(property("Comment", &self.comment));
+        Node::Directory(Directory::new_with_value("Rosen", values))
+    }
+}
+
+impl TryFrom<&Node> for Rosen {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -44,17 +80,17 @@ impl Rosen {
 
             // Eki[]
             for node in dir.find_all("Eki") {
-                result.eki.push(Station::from_node(node)?);
+                result.eki.push(Station::try_from(node)?);
             }
 
             // Ressyasyubetsu[]
             for node in dir.find_all("Ressyasyubetsu") {
-                result.ressyasyubetsu.push(Ressyasyubetsu::from_node(node)?);
+                result.ressyasyubetsu.push(Ressyasyubetsu::try_from(node)?);
             }
 
             // Dia[]
             for node in dir.find_all("Dia") {
-                result.dia.push(Dia::from_node(node)?);
+                result.dia.push(Dia::try_from(node)?);
             }
 
             // KitenJikoku
@@ -98,27 +134,6 @@ impl Rosen {
 
         Ok(result)
     }
-
-    pub(crate) fn to_node(&self) -> Node {
-        let mut values = vec![property("Rosenmei", &self.rosenmei)];
-        values.extend(self.eki.iter().map(Station::to_node));
-        values.extend(self.ressyasyubetsu.iter().map(Ressyasyubetsu::to_node));
-        values.extend(
-            self.dia
-                .iter()
-                .map(|dia| dia.to_node(self.enable_operation)),
-        );
-        values.push(property("KitenJikoku", self.kiten_jikoku.to_oudia_string()));
-        values.push(property(
-            "DiagramDgrYZahyouKyoriDefault",
-            self.diagram_dgr_y_zahyou_kyori_default.to_string(),
-        ));
-        if self.enable_operation {
-            values.push(property("EnableOperation", "1"));
-        }
-        values.push(property("Comment", &self.comment));
-        Node::Directory(Directory::new_with_value("Rosen", values))
-    }
 }
 
 fn property(name: &str, value: impl Into<String>) -> Node {
@@ -151,7 +166,7 @@ mod tests {
 
     #[test]
     fn enable_operation_is_parsed_and_written() {
-        let parsed = Rosen::from_node(&rosen_node(vec![property("EnableOperation", "1")])).unwrap();
+        let parsed = Rosen::try_from(&rosen_node(vec![property("EnableOperation", "1")])).unwrap();
 
         assert_eq!(
             property_value(&parsed.to_node(), "EnableOperation").as_deref(),
@@ -166,7 +181,7 @@ mod tests {
             vec![property("EnableOperation", "0")],
             vec![property("EnableOperation", "true")],
         ] {
-            let parsed = Rosen::from_node(&rosen_node(values)).unwrap();
+            let parsed = Rosen::try_from(&rosen_node(values)).unwrap();
 
             assert_eq!(property_value(&parsed.to_node(), "EnableOperation"), None);
         }

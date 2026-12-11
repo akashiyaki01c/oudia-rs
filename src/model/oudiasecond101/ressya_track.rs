@@ -1,13 +1,18 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 use crate::model::{error::Error, oudiasecond101::Jikoku};
 
 /// 列車の発着番線を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct RessyaTrack {
     /// 発着する番線のインデックス
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     track_index: Option<usize>,
     /// 駅での作業を表す
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     sagyou: Sagyou,
 }
 impl FromStr for RessyaTrack {
@@ -168,20 +173,28 @@ pub enum Sagyou {
 }
 
 /// 入換作業を表す
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct IrekaeSagyo {
     /// 入換番線のインデックス
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     track_index: usize,
     /// 入換発時刻
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     departure_time: Jikoku,
     /// 入換着時刻
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     arrival_time: Jikoku,
 }
 
 /// 入出区作業を表す
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct NyusyukkuSagyo {
     /// 運用番号 (出区の場合)
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     unyo_number: String,
 }
 

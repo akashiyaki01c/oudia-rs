@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::str::FromStr;
 
 use crate::{
@@ -16,27 +17,71 @@ const KEY_DIAGRAM_SEN_IS_BOLD: &str = "DiagramSenIsBold";
 const KEY_STOP_MARK_DRAW_TYPE: &str = "StopMarkDrawType";
 
 /// 1つの列車種別を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct Ressyasyubetsu {
     /// 列車種別名
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     syubetsumei: String,
     /// 列車種別名の略称
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     ryakusyou: String,
     /// 時刻表における文字色
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_moji_color: ColorProp,
     /// 時刻表におけるフォントの設定
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     jikokuhyou_font_index: usize,
     /// ダイヤグラム上の列車線色
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_sen_color: ColorProp,
     /// ダイヤグラム上の列車線種
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_sen_style: SenStype,
     /// ダイヤグラム上の線が太いか
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_sen_is_bold: bool,
     /// ダイヤグラム上の停車マーク種別
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     stop_mark_draw_type: StopMarkDrawType,
 }
 impl Ressyasyubetsu {
-    pub fn from_node(node: &Node) -> Result<Self, Error> {
+    pub(crate) fn to_node(&self) -> Node {
+        let mut values = vec![property(KEY_SYUBETSUMEI, &self.syubetsumei)];
+        if !self.ryakusyou.is_empty() {
+            values.push(property(KEY_RYAKUSYOU, &self.ryakusyou));
+        }
+        values.extend([
+            property(
+                KEY_JIKOKUHYOU_MOJI_COLOR,
+                self.jikokuhyou_moji_color.to_string(),
+            ),
+            property(
+                KEY_JIKOKUHYOU_FONT_INDEX,
+                self.jikokuhyou_font_index.to_string(),
+            ),
+            property(KEY_DIAGRAM_SEN_COLOR, self.diagram_sen_color.to_string()),
+            property(
+                KEY_DIAGRAM_SEN_STYLE,
+                self.diagram_sen_style.to_oudia_string(),
+            ),
+        ]);
+        if self.diagram_sen_is_bold {
+            values.push(property(KEY_DIAGRAM_SEN_IS_BOLD, "1"));
+        }
+        values.push(property(
+            KEY_STOP_MARK_DRAW_TYPE,
+            self.stop_mark_draw_type.to_oudia_string(),
+        ));
+        Node::Directory(Directory::new_with_value(KEY_RESSYASYUBETSU, values))
+    }
+}
+
+impl TryFrom<&Node> for Ressyasyubetsu {
+    type Error = Error;
+
+    fn try_from(node: &Node) -> Result<Self, Self::Error> {
         let mut result = Self::default();
 
         if let Node::Property(_) = node {
@@ -116,36 +161,6 @@ impl Ressyasyubetsu {
         }
 
         Ok(result)
-    }
-
-    pub(crate) fn to_node(&self) -> Node {
-        let mut values = vec![property(KEY_SYUBETSUMEI, &self.syubetsumei)];
-        if !self.ryakusyou.is_empty() {
-            values.push(property(KEY_RYAKUSYOU, &self.ryakusyou));
-        }
-        values.extend([
-            property(
-                KEY_JIKOKUHYOU_MOJI_COLOR,
-                self.jikokuhyou_moji_color.to_string(),
-            ),
-            property(
-                KEY_JIKOKUHYOU_FONT_INDEX,
-                self.jikokuhyou_font_index.to_string(),
-            ),
-            property(KEY_DIAGRAM_SEN_COLOR, self.diagram_sen_color.to_string()),
-            property(
-                KEY_DIAGRAM_SEN_STYLE,
-                self.diagram_sen_style.to_oudia_string(),
-            ),
-        ]);
-        if self.diagram_sen_is_bold {
-            values.push(property(KEY_DIAGRAM_SEN_IS_BOLD, "1"));
-        }
-        values.push(property(
-            KEY_STOP_MARK_DRAW_TYPE,
-            self.stop_mark_draw_type.to_oudia_string(),
-        ));
-        Node::Directory(Directory::new_with_value(KEY_RESSYASYUBETSU, values))
     }
 }
 
@@ -330,7 +345,7 @@ mod tests {
                 )),
             ],
         ));
-        let train_type = Ressyasyubetsu::from_node(&node).unwrap();
+        let train_type = Ressyasyubetsu::try_from(&node).unwrap();
 
         assert_eq!(train_type.to_node(), node);
     }
@@ -338,21 +353,21 @@ mod tests {
     #[test]
     fn rejects_invalid_train_type_properties() {
         assert!(matches!(
-            Ressyasyubetsu::from_node(&Node::Property(Property::new_with_value(
+            Ressyasyubetsu::try_from(&Node::Property(Property::new_with_value(
                 "Ressyasyubetsu",
                 String::new()
             ))),
             Err(Error::NodeTypeError)
         ));
         assert!(matches!(
-            Ressyasyubetsu::from_node(&Node::Directory(Directory::new_with_value(
+            Ressyasyubetsu::try_from(&Node::Directory(Directory::new_with_value(
                 "Ressyasyubetsu",
                 vec![]
             ))),
             Err(Error::KeyIsNotFound(_))
         ));
         assert!(matches!(
-            Ressyasyubetsu::from_node(&Node::Directory(Directory::new_with_value(
+            Ressyasyubetsu::try_from(&Node::Directory(Directory::new_with_value(
                 "Ressyasyubetsu",
                 vec![Node::Property(Property::new_with_value(
                     "Syubetsumei",
@@ -362,7 +377,7 @@ mod tests {
             Err(Error::InvalidValue(_, _))
         ));
         assert!(matches!(
-            Ressyasyubetsu::from_node(&Node::Directory(Directory::new_with_value(
+            Ressyasyubetsu::try_from(&Node::Directory(Directory::new_with_value(
                 "Ressyasyubetsu",
                 vec![Node::Directory(Directory::new_with_value(
                     "Syubetsumei",
@@ -387,7 +402,7 @@ mod tests {
                 value.to_string(),
             )));
             assert!(matches!(
-                Ressyasyubetsu::from_node(&Node::Directory(Directory::new_with_value(
+                Ressyasyubetsu::try_from(&Node::Directory(Directory::new_with_value(
                     "Ressyasyubetsu",
                     values
                 ))),

@@ -1,15 +1,32 @@
 use std::{fmt, str::FromStr};
 
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
+
 use crate::model::error::Error;
 
 /// 色をRGBの3色で表す構造体
-#[derive(Debug, Default, PartialEq, Clone, Copy, Eq)]
+#[derive(
+    Debug,
+    Default,
+    PartialEq,
+    Clone,
+    Copy,
+    Eq,
+    Getters,
+    Setters,
+    WithSetters,
+    MutGetters,
+    CloneGetters,
+)]
 pub struct ColorProp {
     /// 赤色成分 [0-255]
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     red: u8,
     /// 緑色成分 [0-255]
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     green: u8,
     /// 青色成分 [0-255]
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     blue: u8,
 }
 impl FromStr for ColorProp {

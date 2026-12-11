@@ -1,3 +1,4 @@
+use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
 use std::{collections::HashMap, str::FromStr};
 
 use crate::model::error::Error;
@@ -13,16 +14,27 @@ const KEY_STRIKE_OUT: &str = "StrikeOut";
 const KEY_ESCAPEMENT: &str = "Escapement";
 
 /// 1つのフォント設定を表す構造体
-#[derive(Debug, Default, PartialEq, Clone)]
+#[derive(
+    Debug, Default, PartialEq, Clone, Getters, Setters, WithSetters, MutGetters, CloneGetters,
+)]
 pub struct FontProp {
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     point_text_height: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     logicalunit_text_height: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     logicalunit_cell_height: usize,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     facename: String,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     bold: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     itaric: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     underine: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     strike_out: bool,
+    #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     escapement: usize,
 }
 impl FromStr for FontProp {
