@@ -12,10 +12,10 @@ pub struct Ekijikoku {
     ekiatsukai: usize,
     /// 到着時刻
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
-    chaku: Jikoku,
+    chaku: Option<Jikoku>,
     /// 発車時刻
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
-    hatsu: Jikoku,
+    hatsu: Option<Jikoku>,
 }
 
 impl FromStr for Ekijikoku {
@@ -23,11 +23,7 @@ impl FromStr for Ekijikoku {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         if value.is_empty() {
-            return Ok(Self {
-                ekiatsukai: 0,
-                chaku: Jikoku::default(),
-                hatsu: Jikoku::default(),
-            });
+            return Ok(Self::default());
         }
 
         // ';' で「駅扱い」と「時刻部分」に分離
@@ -47,26 +43,21 @@ impl FromStr for Ekijikoku {
                 field: "EkiAtsukai".to_string(),
                 value: str_ekiatsukai.to_string(),
             })?,
-            chaku: Jikoku::from_str(str_chaku)?,
-            hatsu: Jikoku::from_str(str_hatsu)?,
+            chaku: Jikoku::optional_from_str(str_chaku)?,
+            hatsu: Jikoku::optional_from_str(str_hatsu)?,
         })
     }
 }
 
 impl Ekijikoku {
     pub(crate) fn to_oudia_string(&self) -> String {
-        let times = match (
-            self.chaku.to_oudia_string().is_empty(),
-            self.hatsu.to_oudia_string().is_empty(),
-        ) {
+        let chaku = self.chaku.map(Jikoku::to_oudia_string).unwrap_or_default();
+        let hatsu = self.hatsu.map(Jikoku::to_oudia_string).unwrap_or_default();
+        let times = match (chaku.is_empty(), hatsu.is_empty()) {
             (true, true) => String::new(),
-            (true, false) => self.hatsu.to_oudia_string(),
-            (false, true) => format!("{}/", self.chaku.to_oudia_string()),
-            (false, false) => format!(
-                "{}/{}",
-                self.chaku.to_oudia_string(),
-                self.hatsu.to_oudia_string()
-            ),
+            (true, false) => hatsu,
+            (false, true) => format!("{chaku}/"),
+            (false, false) => format!("{chaku}/{hatsu}"),
         };
         if times.is_empty() && self.ekiatsukai == 0 {
             String::new()

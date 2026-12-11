@@ -1,5 +1,4 @@
 use getset::{CloneGetters, Getters, MutGetters, Setters, WithSetters};
-use std::str::FromStr;
 
 use crate::{
     model::{
@@ -29,7 +28,7 @@ pub struct Rosen {
     dia: Vec<Dia>,
     /// ダイヤグラムの起点時刻
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
-    kiten_jikoku: Jikoku,
+    kiten_jikoku: Option<Jikoku>,
     /// ダイヤグラムにおける駅間座標の既定値
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
     diagram_dgr_y_zahyou_kyori_default: usize,
@@ -43,7 +42,12 @@ impl Rosen {
         values.extend(self.eki.iter().map(Station::to_node));
         values.extend(self.ressyasyubetsu.iter().map(Ressyasyubetsu::to_node));
         values.extend(self.dia.iter().map(Dia::to_node));
-        values.push(property("KitenJikoku", self.kiten_jikoku.to_oudia_string()));
+        values.push(property(
+            "KitenJikoku",
+            self.kiten_jikoku
+                .map(Jikoku::to_oudia_string)
+                .unwrap_or_default(),
+        ));
         values.push(property(
             "DiagramDgrYZahyouKyoriDefault",
             self.diagram_dgr_y_zahyou_kyori_default.to_string(),
@@ -88,7 +92,7 @@ impl TryFrom<&Node> for Rosen {
             if let Some(kitenjikoku) = dir.find("KitenJikoku")
                 && let Node::Property(kitenjikoku) = kitenjikoku
             {
-                result.kiten_jikoku = Jikoku::from_str(&kitenjikoku.value)?;
+                result.kiten_jikoku = Jikoku::optional_from_str(&kitenjikoku.value)?;
             }
 
             // DiagramDgrYZahyouKyoriDefault

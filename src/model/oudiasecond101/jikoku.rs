@@ -22,15 +22,21 @@ const TOTAL_SECONDS_PER_DAY: usize = 24 * 60 * 60;
 pub struct Jikoku {
     /// 0:00:00からの経過秒
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
-    total_seconds: Option<usize>,
+    total_seconds: usize,
 }
 
 impl Jikoku {
     pub fn adjust_total_seconds(self) -> Self {
         Self {
-            total_seconds: self
-                .total_seconds
-                .map(|total_seconds| total_seconds % TOTAL_SECONDS_PER_DAY),
+            total_seconds: self.total_seconds % TOTAL_SECONDS_PER_DAY,
+        }
+    }
+
+    pub(crate) fn optional_from_str(value: &str) -> Result<Option<Self>, Error> {
+        if value.is_empty() {
+            Ok(None)
+        } else {
+            value.parse().map(Some)
         }
     }
 }
@@ -40,9 +46,6 @@ impl FromStr for Jikoku {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value.len() {
-            0 => Ok(Self {
-                total_seconds: None,
-            }),
             3 => {
                 // hmm
                 let str_h = &value[0..1];
@@ -58,7 +61,7 @@ impl FromStr for Jikoku {
                 })?;
 
                 Ok(Self {
-                    total_seconds: Some(h * 60 * 60 + m * 60),
+                    total_seconds: h * 60 * 60 + m * 60,
                 })
             }
             4 => {
@@ -76,7 +79,7 @@ impl FromStr for Jikoku {
                 })?;
 
                 Ok(Self {
-                    total_seconds: Some(h * 60 * 60 + m * 60),
+                    total_seconds: h * 60 * 60 + m * 60,
                 })
             }
             5 => {
@@ -99,7 +102,7 @@ impl FromStr for Jikoku {
                 })?;
 
                 Ok(Self {
-                    total_seconds: Some(h * 60 * 60 + m * 60 + s),
+                    total_seconds: h * 60 * 60 + m * 60 + s,
                 })
             }
             6 => {
@@ -122,7 +125,7 @@ impl FromStr for Jikoku {
                 })?;
 
                 Ok(Self {
-                    total_seconds: Some(h * 60 * 60 + m * 60 + s),
+                    total_seconds: h * 60 * 60 + m * 60 + s,
                 })
             }
             _ => Err(Error::InvalidFormat {
@@ -135,25 +138,20 @@ impl FromStr for Jikoku {
 
 impl Jikoku {
     pub fn to_oudia_string(self) -> String {
-        self.total_seconds
-            .map(|total_seconds| {
-                let hours = total_seconds / 3600;
-                let minutes = total_seconds / 60 % 60;
-                let seconds = total_seconds % 60;
-                if seconds == 0 {
-                    if hours < 10 {
-                        format!("{hours}{minutes:02}")
-                    } else {
-                        format!("{hours:02}{minutes:02}")
-                    }
-                } else {
-                    if hours < 10 {
-                        format!("{hours}{minutes:02}{seconds:02}")
-                    } else {
-                        format!("{hours:02}{minutes:02}{seconds:02}")
-                    }
-                }
-            })
-            .unwrap_or_default()
+        let total_seconds = self.total_seconds;
+        let hours = total_seconds / 3600;
+        let minutes = total_seconds / 60 % 60;
+        let seconds = total_seconds % 60;
+        if seconds == 0 {
+            if hours < 10 {
+                format!("{hours}{minutes:02}")
+            } else {
+                format!("{hours:02}{minutes:02}")
+            }
+        } else if hours < 10 {
+            format!("{hours}{minutes:02}{seconds:02}")
+        } else {
+            format!("{hours:02}{minutes:02}{seconds:02}")
+        }
     }
 }

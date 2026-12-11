@@ -76,14 +76,15 @@ impl FromStr for RessyaTrack {
         let (argument, departure_time, arrival_time) = match argument.split_once('$') {
             Some((argument, times)) => {
                 let (departure_time, arrival_time) = match times.split_once('/') {
-                    Some((departure_time, arrival_time)) => {
-                        (departure_time.parse()?, arrival_time.parse()?)
-                    }
-                    None => (times.parse()?, Jikoku::default()),
+                    Some((departure_time, arrival_time)) => (
+                        Jikoku::optional_from_str(departure_time)?,
+                        Jikoku::optional_from_str(arrival_time)?,
+                    ),
+                    None => (Jikoku::optional_from_str(times)?, None),
                 };
                 (argument, departure_time, arrival_time)
             }
-            None => (argument, Jikoku::default(), Jikoku::default()),
+            None => (argument, None, None),
         };
         let sagyou = match kind {
             "1" => Sagyou::Irekae(IrekaeSagyo {
@@ -94,7 +95,7 @@ impl FromStr for RessyaTrack {
                 departure_time,
                 arrival_time,
             }),
-            "2" if departure_time == Jikoku::default() && arrival_time == Jikoku::default() => {
+            "2" if departure_time.is_none() && arrival_time.is_none() => {
                 Sagyou::Nyusyukku(NyusyukkuSagyo {
                     unyo_number: argument.to_string(),
                 })
@@ -125,17 +126,18 @@ impl RessyaTrack {
                 .map(|track_index| track_index.to_string())
                 .unwrap_or_default(),
             Sagyou::Irekae(sagyou) => {
-                let times = match (
-                    sagyou.departure_time.to_oudia_string().is_empty(),
-                    sagyou.arrival_time.to_oudia_string().is_empty(),
-                ) {
-                    (true, true) => String::new(),
-                    (false, true) => format!("${}", sagyou.departure_time.to_oudia_string()),
-                    (true, false) => format!("$/{}", sagyou.arrival_time.to_oudia_string()),
-                    (false, false) => format!(
+                let times = match (sagyou.departure_time, sagyou.arrival_time) {
+                    (None, None) => String::new(),
+                    (Some(departure_time), None) => {
+                        format!("${}", departure_time.to_oudia_string())
+                    }
+                    (None, Some(arrival_time)) => {
+                        format!("$/{}", arrival_time.to_oudia_string())
+                    }
+                    (Some(departure_time), Some(arrival_time)) => format!(
                         "${}/{}",
-                        sagyou.departure_time.to_oudia_string(),
-                        sagyou.arrival_time.to_oudia_string()
+                        departure_time.to_oudia_string(),
+                        arrival_time.to_oudia_string()
                     ),
                 };
                 format!(
@@ -182,10 +184,10 @@ pub struct IrekaeSagyo {
     track_index: usize,
     /// 入換発時刻
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
-    departure_time: Jikoku,
+    departure_time: Option<Jikoku>,
     /// 入換着時刻
     #[getset(get = "pub", set = "pub", get_mut = "pub", set_with = "pub")]
-    arrival_time: Jikoku,
+    arrival_time: Option<Jikoku>,
 }
 
 /// 入出区作業を表す
@@ -226,5 +228,24 @@ mod tests {
     #[test]
     fn parses_an_empty_track() {
         assert_eq!("".parse::<RessyaTrack>().unwrap(), RessyaTrack::default());
+    }
+
+    #[test]
+    fn keeps_absent_and_present_irekae_times() {
+        let result: RessyaTrack = "3;1/4$1230/1245".parse().unwrap();
+        assert_eq!(result.to_oudia_string(), "3;1/4$1230/1245");
+        let Sagyou::Irekae(sagyou) = result.sagyou else {
+            panic!("expected an irekae operation");
+        };
+        assert_eq!(sagyou.departure_time, Some("1230".parse().unwrap()));
+        assert_eq!(sagyou.arrival_time, Some("1245".parse().unwrap()));
+
+        let result: RessyaTrack = "3;1/4".parse().unwrap();
+        assert_eq!(result.to_oudia_string(), "3;1/4");
+        let Sagyou::Irekae(sagyou) = result.sagyou else {
+            panic!("expected an irekae operation");
+        };
+        assert_eq!(sagyou.departure_time, None);
+        assert_eq!(sagyou.arrival_time, None);
     }
 }
