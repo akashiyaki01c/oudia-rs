@@ -46,6 +46,7 @@ pub fn serialize_oudia(data: &OuDiaFile) -> Vec<u8> {
         OuDiaFile::OuDiaSecond102(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
         OuDiaFile::OuDiaSecond103(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
         OuDiaFile::OuDiaSecond104(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
+        OuDiaFile::OuDiaSecond105(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
     }
 }
 
@@ -68,7 +69,10 @@ fn decode_oudia(value: &[u8]) -> Result<std::borrow::Cow<'_, str>, Error> {
         .unwrap_or_default();
 
     // OuDiaSecond 1.03以降はUTF-8、それ以前のOuDia/OuDiaSecondはShift_JIS。
-    if first_line == b"FileType=OuDiaSecond.1.03" {
+    if matches!(
+        first_line,
+        b"FileType=OuDiaSecond.1.03" | b"FileType=OuDiaSecond.1.04" | b"FileType=OuDiaSecond.1.05"
+    ) {
         return std::str::from_utf8(value_without_utf8_bom)
             .map(std::borrow::Cow::Borrowed)
             .map_err(|_| Error::InvalidFileFormat(crate::opt::error::Error::UndecodedText));
@@ -117,6 +121,9 @@ pub fn deserialize_oudia(value: &[u8]) -> Result<OuDiaFile, Error> {
         )),
         "OuDiaSecond.1.04" => Ok(OuDiaFile::OuDiaSecond104(
             crate::model::oudiasecond104::RosenFileData::try_from(&file)?,
+        )),
+        "OuDiaSecond.1.05" => Ok(OuDiaFile::OuDiaSecond105(
+            crate::model::oudiasecond105::RosenFileData::try_from(&file)?,
         )),
         _ => Err(Error::InvalidVersion),
     }
@@ -226,10 +233,12 @@ mod tests {
     }
 
     #[test]
-    fn decodes_second_103_as_utf8() {
-        let text = "FileType=OuDiaSecond.1.03\r\nRosenmei=日本語\r\n";
+    fn decodes_second_103_and_later_as_utf8() {
+        for version in ["1.03", "1.04", "1.05"] {
+            let text = format!("FileType=OuDiaSecond.{version}\r\nRosenmei=日本語\r\n");
 
-        assert_eq!(decode_oudia(text.as_bytes()).unwrap(), text);
+            assert_eq!(decode_oudia(text.as_bytes()).unwrap(), text);
+        }
     }
 
     #[test]

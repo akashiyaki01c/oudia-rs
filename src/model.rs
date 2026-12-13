@@ -5,6 +5,7 @@ pub mod oudiasecond101;
 pub mod oudiasecond102;
 pub mod oudiasecond103;
 pub mod oudiasecond104;
+pub mod oudiasecond105;
 
 /// パースされたRosenFileDataを表す。
 /// バージョンによって差異があることから、バージョンごとに列挙子を割り当てる。
@@ -21,4 +22,6 @@ pub enum OuDiaFile {
     OuDiaSecond103(oudiasecond103::RosenFileData),
     /// `OuDiaSecond.1.04`形式
     OuDiaSecond104(oudiasecond104::RosenFileData),
+    /// `OuDiaSecond.1.05`形式
+    OuDiaSecond105(oudiasecond105::RosenFileData),
 }
