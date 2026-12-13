@@ -45,6 +45,7 @@ pub fn serialize_oudia(data: &OuDiaFile) -> Vec<u8> {
         OuDiaFile::OuDiaSecond101(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
         OuDiaFile::OuDiaSecond102(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
         OuDiaFile::OuDiaSecond103(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
+        OuDiaFile::OuDiaSecond104(rosen_file_data) => rosen_file_data.to_oudia_bytes(),
     }
 }
 
@@ -113,6 +114,9 @@ pub fn deserialize_oudia(value: &[u8]) -> Result<OuDiaFile, Error> {
         )),
         "OuDiaSecond.1.03" => Ok(OuDiaFile::OuDiaSecond103(
             crate::model::oudiasecond103::RosenFileData::try_from(&file)?,
+        )),
+        "OuDiaSecond.1.04" => Ok(OuDiaFile::OuDiaSecond104(
+            crate::model::oudiasecond104::RosenFileData::try_from(&file)?,
         )),
         _ => Err(Error::InvalidVersion),
     }
